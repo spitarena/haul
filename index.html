@@ -29,11 +29,13 @@ button,select,label.b{font:600 .95rem inherit;font-family:inherit;border:0;borde
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px))}
 nav button{flex:1;font-size:.72rem;padding:10px 2px}
 .tres{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.tres button{padding:4px;border:3px solid transparent;background:#fff}.tres button.on{border-color:var(--acc)}.tres img{width:100%;aspect-ratio:1;object-fit:contain}
+dialog{width:92vw;max-width:520px;box-sizing:border-box;border:0;border-radius:16px;padding:12px;background:var(--card);color:var(--ink);text-align:center}dialog::backdrop{background:#000c}dialog img{width:100%;max-height:60vh;object-fit:contain;background:#fff;border-radius:8px}[data-ver]{cursor:pointer}
 p{color:var(--mut)}
 </style>
 </head>
 <body>
 <main id="app"></main>
+<dialog id="det"><img alt="Prenda ampliada"><p></p><form method="dialog"><button class="p">Cerrar</button></form></dialog>
 <nav><button data-v="closet">Armario</button><button data-v="armar">Armar</button><button data-v="looks">Ideas</button><button data-v="favs">Guardadas</button><button data-v="yo">Resumen</button></nav>
 <script>
 const TIPOS={arriba:'Parte de arriba',abajo:'Pantalón o short',zapatos:'Zapatos',abrigo:'Abrigo'};
@@ -107,10 +109,10 @@ function draw(){
   const lista=[...items].sort((a,b)=>orden==='tipo'?Object.keys(TIPOS).indexOf(a.tipo)-Object.keys(TIPOS).indexOf(b.tipo):Object.keys(COL).indexOf(a.color)-Object.keys(COL).indexOf(b.color));
   h=`<h1>Mi armario</h1><div class="row"><select id="nuevo" aria-label="Tipo de las fotos">${opts(TIPOS,nuevo)}</select><label class="b p">Subir fotos<input id="f" type="file" accept="image/*" multiple hidden></label></div>
   <div class="row">Ordenar por <select id="orden">${opts({tipo:'tipo',color:'color'},orden)}</select><span>${items.length} prendas</span></div><p>${Object.entries(TIPOS).map(([k,v])=>v+': '+items.filter(i=>i.tipo===k).length).join(', ')}</p><p>${msg}</p>
-  <div class="grid">${lista.map(i=>`<div class="it" style="border-color:${COL[i.color]}"><img src="${i.img}" alt="${i.color}"><select data-id="${i.id}" data-k="tipo">${opts(TIPOS,i.tipo)}</select><select data-id="${i.id}" data-k="color">${opts(nombres,i.color)}</select><select data-id="${i.id}" data-k="oc" aria-label="Ocasión">${opts(OC,i.oc)}</select><button data-lav="${i.id}">${i.lav?'En el lavado':'Disponible'}</button> <button data-del="${i.id}">Borrar</button><small> Usada ${(i.usos||[]).length} veces</small></div>`).join('')}</div>${items.length?'':'<p>Elige el tipo de prenda y sube tus fotos. Puedes subir varias del mismo tipo a la vez.</p>'}`;
+  <div class="grid">${lista.map(i=>`<div class="it" style="border-color:${COL[i.color]}"><img data-ver="${i.id}" src="${i.img}" alt="${i.color}"><select data-id="${i.id}" data-k="tipo">${opts(TIPOS,i.tipo)}</select><select data-id="${i.id}" data-k="color">${opts(nombres,i.color)}</select><select data-id="${i.id}" data-k="oc" aria-label="Ocasión">${opts(OC,i.oc)}</select><button data-lav="${i.id}">${i.lav?'En el lavado':'Disponible'}</button> <button data-del="${i.id}">Borrar</button><small> Usada ${(i.usos||[]).length} veces</small></div>`).join('')}</div>${items.length?'':'<p>Elige el tipo de prenda y sube tus fotos. Puedes subir varias del mismo tipo a la vez.</p>'}`;
  }else if(view==='armar'){
   const l=['abrigo','arriba','abajo','zapatos'].map(t=>items.find(i=>i.id===sel[t]&&i.tipo===t)).filter(Boolean);
-  h='<h1>Armar outfit</h1>'+(l.length?lookHTML(l)+'<div class="row"><button id="mio" class="p">Guardar outfit</button>${usoBtn(l)}</div>':'<p>Toca las prendas que te quieras poner. Toca otra vez para sacarlas.</p>')+`<p>${msg}</p>`+Object.entries(TIPOS).map(([k,v])=>`<h3>${v}</h3><div class="tres">${items.filter(i=>i.tipo===k).map(i=>`<button data-pick="${i.id}" class="${sel[k]===i.id?'on':''}" aria-pressed="${sel[k]===i.id}"><img src="${i.img}" alt="${i.color}"></button>`).join('')||'<p>Sin prendas</p>'}</div>`).join('');
+  h='<h1>Armar outfit</h1>'+(l.length?lookHTML(l)+`<div class="row"><button id="mio" class="p">Guardar outfit</button>${usoBtn(l)}</div>`:'<p>Toca las prendas que te quieras poner. Toca otra vez para sacarlas.</p>')+`<p>${msg}</p>`+Object.entries(TIPOS).map(([k,v])=>`<h3>${v}</h3><div class="tres">${items.filter(i=>i.tipo===k).map(i=>`<button data-pick="${i.id}" class="${sel[k]===i.id?'on':''}" aria-pressed="${sel[k]===i.id}"><img src="${i.img}" alt="${i.color}"></button>`).join('')||'<p>Sin prendas</p>'}</div>`).join('');
  }else if(view==='looks'){
   const L=looks();
   if(!L.length)h=`<h1>Ideas</h1><select id="oc">${opts({todas:'Todas las ocasiones',...OC},oc)}</select><p>Sube al menos una parte de arriba y un pantalón o short disponibles cuyos colores combinen.</p>`;
@@ -125,6 +127,12 @@ function draw(){
  $('#app').innerHTML=h;
  document.querySelectorAll('nav button').forEach(b=>b.className=b.dataset.v===view?'p':'');
 }
+document.addEventListener('click',e=>{
+ const i=items.find(i=>i.id==e.target.dataset?.ver);if(!i)return;
+ const u=i.usos||[];$('#det img').src=i.img;
+ $('#det p').textContent=`${TIPOS[i.tipo]}, ${i.color.toLowerCase()}. ${OC[i.oc||'cualquiera']}. ${i.lav?'En el lavado':'Disponible'}. Usada ${u.length} veces${u.length?', la última el '+[...u].sort().pop().split('-').reverse().join('-'):''}.`;
+ $('#det').showModal();
+});
 document.addEventListener('change',async e=>{
  const t=e.target;
  if(t.id==='f')return subir([...t.files]);
