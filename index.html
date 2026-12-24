@@ -41,6 +41,7 @@ dialog{width:92vw;max-width:520px;box-sizing:border-box;border:0;border-radius:1
 #det label{background:var(--bg)}
 #det select{width:100%;min-width:0;background:var(--bg);padding:10px 4px}#det .caras img{height:45vh}.caras figure{min-width:0}
 .yo{display:block;width:100%;max-height:70vh;object-fit:contain;border-radius:16px;margin-bottom:10px}
+#det h3{margin:0 0 8px;outline:none}#det .tres{grid-template-columns:1fr 1fr}
 p{color:var(--mut)}
 </style>
 </head>
@@ -127,7 +128,7 @@ const cuantas=t=>items.filter(i=>i.tipo===t).length;
 function ficha(){
  const i=items.find(i=>i.id==ver),d=$('#det');if(!i){d.close();return}
  const u=i.usos||[],s=(k,o,v)=>`<select data-id="${i.id}" data-k="${k}" aria-label="${k}">${opts(o,v)}</select>`;
- d.innerHTML=`<div class="caras"><figure>${foto(i)}<figcaption>Frente</figcaption></figure>${i.atras?`<figure><img src="${i.atras}" alt="Parte trasera"><figcaption>Atrás</figcaption></figure>`:''}</div><div class="row"><label class="b">${i.atras?'Cambiar':'Agregar'} foto trasera<input id="atras" type="file" accept="image/*" hidden></label>${i.atras?'<button id="sinatras">Quitar trasera</button>':''}</div><div class="tres">${s('tipo',TIPOS,i.tipo)}${s('color',nombres,i.color)}${s('oc',OC,i.oc)}</div><p>Usada ${u.length} veces${u.length?', la última el '+[...u].sort().pop().split('-').reverse().join('-'):''}</p><div class="row"><button data-lav="${i.id}">${i.lav?'En el lavado':'Disponible'}</button><button data-del="${i.id}">Borrar</button><button id="cerrar" class="p">Cerrar</button></div>`;
+ d.innerHTML=`<h3 tabindex="-1" autofocus>${TIPOS[i.tipo]}</h3><div class="caras"><figure>${foto(i)}<figcaption>Frente</figcaption></figure>${i.atras?`<figure><img src="${i.atras}" alt="Parte trasera"><figcaption>Atrás</figcaption></figure>`:''}</div><div class="row"><label class="b">${i.atras?'Cambiar':'Agregar'} foto trasera<input id="atras" type="file" accept="image/*" hidden></label>${i.atras?'<button id="sinatras">Quitar trasera</button>':''}</div><div class="tres">${s('color',nombres,i.color)}${s('oc',OC,i.oc)}</div><p>Usada ${u.length} veces${u.length?', la última el '+[...u].sort().pop().split('-').reverse().join('-'):''}</p><div class="row"><button data-lav="${i.id}">${i.lav?'En el lavado':'Disponible'}</button><button data-del="${i.id}">Borrar</button><button id="cerrar" class="p">Cerrar</button></div>`;
 }
 function draw(){
  let h='';
@@ -183,7 +184,7 @@ document.addEventListener('click',async e=>{
  if(d.v)view=d.v;
  else if(d.cat)cat=d.cat;
  else if(b.id==='orden')orden=orden==='tipo'?'color':'tipo';
- else if(d.ver){ver=d.ver;ficha();$('#det').showModal();return}
+ else if(d.ver){ver=d.ver;ficha();$('#det').showModal();$('#det h3').focus();return}
  else if(b.id==='sinatras'){const i=items.find(i=>i.id==ver);delete i.atras;await req(st('ropa','readwrite').put(i))}
  else if(b.id==='cerrar'){$('#det').close();return}
  else if(b.id==='mas'){$('#add').showModal();return}
