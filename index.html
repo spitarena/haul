@@ -40,6 +40,7 @@ dialog{width:92vw;max-width:520px;box-sizing:border-box;border:0;border-radius:1
 .caras{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:8px}.caras figure{margin:0;flex:0 0 100%;scroll-snap-align:start}.caras figure:not(:only-child){flex-basis:88%}figcaption{font-size:.8rem;color:var(--mut);margin:4px 0 8px}
 #det label{background:var(--bg)}
 #det select{width:100%;min-width:0;background:var(--bg);padding:10px 4px}#det .caras img{height:45vh}.caras figure{min-width:0}
+.yo{display:block;width:100%;max-height:70vh;object-fit:contain;border-radius:16px;margin-bottom:10px}
 p{color:var(--mut)}
 </style>
 </head>
@@ -141,7 +142,7 @@ function draw(){
   if(!L.length)h=`<h1>Ideas</h1><select id="oc">${opts({todas:'Todas las ocasiones',...OC},oc)}</select><p>Sube al menos una parte de arriba y un pantalón o short disponibles cuyos colores combinen.</p>`;
   else{n=(n+L.length)%L.length;h=`<h1>Ideas</h1><div class="row"><select id="oc">${opts({todas:'Todas las ocasiones',...OC},oc)}</select><button id="clima">${temp===null?'Usar clima de hoy':Math.round(temp)+'° ahora'}</button></div><p>${n+1} de ${L.length}, las que mejor combinan primero</p>${lookHTML(L[n].l)}<div class="row"><button data-n="-1">Anterior</button><button data-n="1" class="p">Siguiente</button><button id="azar">Al azar</button><button id="fav">Guardar</button>${usoBtn(L[n].l)}</div><p>${msg}</p>`}
  }else{
-  h='<h1>Guardadas</h1>'+(favs.map(f=>{const l=f.ids.map(id=>items.find(i=>i.id===id)).filter(Boolean);return lookHTML(l)+`<div class="row">${usoBtn(l)}<button data-quitar="${f.id}">Quitar</button></div>`}).join('')||'<p>Guarda una combinación y aparecerá aquí.</p>');
+  h='<h1>Guardadas</h1>'+(favs.map(f=>{const l=f.ids.map(id=>items.find(i=>i.id===id)).filter(Boolean);return lookHTML(l)+(f.foto?`<img class="yo" src="${f.foto}" alt="Mi foto con este outfit">`:'')+`<div class="row"><label class="b">${f.foto?'Cambiar':'Agregar'} mi foto<input type="file" accept="image/*" hidden data-fid="${f.id}"></label>${f.foto?`<button data-sinfoto="${f.id}">Quitar foto</button>`:''}${usoBtn(l)}<button data-quitar="${f.id}">Quitar</button></div>`}).join('')||'<p>Guarda una combinación y aparecerá aquí.</p>');
  }
  if(view==='yo'){
   const u=i=>(i.usos||[]).length,fila=a=>`<div class="tres">${a.map(i=>`<div><img src="${i.img}" alt="${i.color}"><small>${u(i)} usos</small></div>`).join('')||'<p>Nada todavía</p>'}</div>`;
@@ -153,6 +154,11 @@ function draw(){
 }
 document.addEventListener('change',async e=>{
  const t=e.target;
+ if(t.dataset.fid){
+  const f=favs.find(f=>f.id==t.dataset.fid);
+  try{const foto=(await procesar(t.files[0])).img;await req(st('favs','readwrite').put({...f,foto}));f.foto=foto;draw()}catch(e){alert('No se pudo guardar la foto. Prueba con otra o libera espacio.')}
+  return;
+ }
  if(t.id==='atras'){
   const i=items.find(i=>i.id==ver);
   try{const a=(await procesar(t.files[0])).img;await req(st('ropa','readwrite').put({...i,atras:a}));i.atras=a;ficha()}catch(e){alert('No se pudo guardar la foto. Prueba con otra o libera espacio.')}
@@ -185,10 +191,11 @@ document.addEventListener('click',async e=>{
  else if(d.n)n+=+d.n;
  else if(b.id==='azar')n=Math.floor(Math.random()*looks().length);
  else if(b.id==='fav'){const f={ids:looks()[n].l.map(i=>i.id)};if(!favs.some(x=>x.ids+''===f.ids+'')){f.id=await req(st('favs','readwrite').add(f));favs.push(f)}msg='Guardada'}
- else if(d.quitar){await req(st('favs','readwrite').delete(+d.quitar));favs=favs.filter(f=>f.id!=d.quitar)}
+ else if(d.sinfoto){const f=favs.find(f=>f.id==d.sinfoto);delete f.foto;await req(st('favs','readwrite').put(f))}
+ else if(d.quitar){if(b.textContent==='Quitar'){b.textContent='Toca otra vez para quitar';return}await req(st('favs','readwrite').delete(+d.quitar));favs=favs.filter(f=>f.id!=d.quitar)}
  else if(d.del){if(b.textContent==='Borrar'){b.textContent='Toca otra vez para borrar';return}await req(st('ropa','readwrite').delete(+d.del));items=items.filter(i=>i.id!=d.del)}
  else if(d.pick){const i=items.find(i=>i.id==d.pick);const a=sel.acc||[];if(i.tipo==='acc')sel.acc=a.includes(i.id)?a.filter(x=>x!==i.id):[...a,i.id];else sel[i.tipo]=sel[i.tipo]===i.id?null:i.id}
- else if(b.id==='mio'){const f={ids:Object.values(sel).flat().filter(id=>items.some(i=>i.id===id))};if(!favs.some(x=>[...x.ids].sort()+''===[...f.ids].sort()+'')){f.id=await req(st('favs','readwrite').add(f));favs.push(f)}msg='Outfit guardado'}
+ else if(b.id==='mio'){const f={ids:Object.values(sel).flat().filter(id=>items.some(i=>i.id===id))};if(!favs.some(x=>[...x.ids].sort()+''===[...f.ids].sort()+'')){f.id=await req(st('favs','readwrite').add(f));favs.push(f)}msg='Outfit guardado. En Guardadas puedes agregarle tu foto.'}
  else if(d.lav){const i=items.find(i=>i.id==d.lav);i.lav=!i.lav;await req(st('ropa','readwrite').put(i))}
  else if(d.uso){for(const i of items.filter(i=>d.uso.split(',').includes(''+i.id))){i.usos=[...new Set([...(i.usos||[]),hoy()])];await req(st('ropa','readwrite').put(i))}msg='Anotado para hoy'}
  else if(b.id==='clima'){navigator.geolocation.getCurrentPosition(async p=>{try{const j=await(await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.coords.latitude.toFixed(2)}&longitude=${p.coords.longitude.toFixed(2)}&current=temperature_2m`)).json();temp=j.current.temperature_2m;n=0}catch(e){msg='No pude consultar el clima.'}draw()},()=>{msg='Permite la ubicación para usar el clima.';draw()});return}
