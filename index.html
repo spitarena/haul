@@ -27,18 +27,22 @@ button,select,label.b{font:600 .95rem inherit;font-family:inherit;border:0;borde
 .look{background:#fff;border-radius:16px;padding:12px;margin-bottom:12px;display:flex;flex-direction:column;align-items:center}
 .look img{max-width:70%;height:22vh;object-fit:contain}
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px))}
-nav button{flex:1}
+nav button{flex:1;font-size:.72rem;padding:10px 2px}
+.tres{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.tres button{padding:4px;border:3px solid transparent;background:#fff}.tres button.on{border-color:var(--acc)}.tres img{width:100%;aspect-ratio:1;object-fit:contain}
 p{color:var(--mut)}
 </style>
 </head>
 <body>
 <main id="app"></main>
-<nav><button data-v="closet">Armario</button><button data-v="looks">Combinaciones</button><button data-v="favs">Guardadas</button></nav>
+<nav><button data-v="closet">Armario</button><button data-v="armar">Armar</button><button data-v="looks">Ideas</button><button data-v="favs">Guardadas</button><button data-v="yo">Resumen</button></nav>
 <script>
 const TIPOS={arriba:'Parte de arriba',abajo:'Pantalón o short',zapatos:'Zapatos',abrigo:'Abrigo'};
 const COL={Negro:'#151515',Blanco:'#f5f5f5',Gris:'#8b8f96',Beige:'#d3bd94','Café':'#70472b',Rojo:'#c62f2f',Naranjo:'#e67a22',Amarillo:'#e8c72d',Verde:'#3d8550',Celeste:'#79bde6',Azul:'#2757b8','Azul marino':'#1d2a52',Morado:'#7447a8',Rosado:'#e58bab'};
 const NEUTROS=['Negro','Blanco','Gris','Beige','Café','Azul marino'];
-let db,items=[],favs=[],view='closet',orden='tipo',nuevo='arriba',n=0,msg='';
+let db,items=[],favs=[],view='closet',orden='tipo',nuevo='arriba',n=0,msg='',sel={},oc='todas',temp=null;
+const OC={cualquiera:'Cualquier ocasión',u:'Universidad',formal:'Formal',carrete:'Carrete',deporte:'Deporte'};
+const hoy=()=>new Date().toLocaleDateString('sv');
+const usoBtn=l=>`<button data-uso="${l.map(i=>i.id)}">Me lo puse hoy</button>`;
 const $=s=>document.querySelector(s);
 const req=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 const st=(s,m)=>db.transaction(s,m).objectStore(s);
@@ -88,8 +92,8 @@ function puntos(a,b){
  return ['Azul,Naranjo','Amarillo,Azul','Rojo,Verde','Celeste,Rosado','Amarillo,Morado','Azul,Celeste'].includes(par)?1:-2;
 }
 function looks(){
- const de=t=>items.filter(i=>i.tipo===t),opc=t=>de(t).length?de(t):[null],out=[];
- for(const a of de('arriba'))for(const b of de('abajo'))for(const z of opc('zapatos'))for(const g of [null,...de('abrigo')]){
+ const de=t=>items.filter(i=>i.tipo===t&&!i.lav&&(oc==='todas'||[oc,'cualquiera',undefined].includes(i.oc))),opc=t=>de(t).length?de(t):[null],out=[];
+ for(const a of de('arriba'))for(const b of de('abajo'))for(const z of opc('zapatos'))for(const g of temp!==null&&temp>21?[null]:temp!==null&&temp<14&&de('abrigo').length?de('abrigo'):[null,...de('abrigo')]){
   const l=[g,a,b,z].filter(Boolean);let s=0,m=0;
   l.forEach((p,i)=>l.slice(i+1).forEach(q=>{s+=puntos(p.color,q.color);m++}));
   out.push({l,s:s/m});
@@ -102,14 +106,21 @@ function draw(){
  if(view==='closet'){
   const lista=[...items].sort((a,b)=>orden==='tipo'?Object.keys(TIPOS).indexOf(a.tipo)-Object.keys(TIPOS).indexOf(b.tipo):Object.keys(COL).indexOf(a.color)-Object.keys(COL).indexOf(b.color));
   h=`<h1>Mi armario</h1><div class="row"><select id="nuevo" aria-label="Tipo de las fotos">${opts(TIPOS,nuevo)}</select><label class="b p">Subir fotos<input id="f" type="file" accept="image/*" multiple hidden></label></div>
-  <div class="row">Ordenar por <select id="orden">${opts({tipo:'tipo',color:'color'},orden)}</select><span>${items.length} prendas</span></div><p>${msg}</p>
-  <div class="grid">${lista.map(i=>`<div class="it" style="border-color:${COL[i.color]}"><img src="${i.img}" alt="${i.color}"><select data-id="${i.id}" data-k="tipo">${opts(TIPOS,i.tipo)}</select><select data-id="${i.id}" data-k="color">${opts(nombres,i.color)}</select><button data-del="${i.id}">Borrar</button></div>`).join('')}</div>${items.length?'':'<p>Elige el tipo de prenda y sube tus fotos. Puedes subir varias del mismo tipo a la vez.</p>'}`;
+  <div class="row">Ordenar por <select id="orden">${opts({tipo:'tipo',color:'color'},orden)}</select><span>${items.length} prendas</span></div><p>${Object.entries(TIPOS).map(([k,v])=>v+': '+items.filter(i=>i.tipo===k).length).join(', ')}</p><p>${msg}</p>
+  <div class="grid">${lista.map(i=>`<div class="it" style="border-color:${COL[i.color]}"><img src="${i.img}" alt="${i.color}"><select data-id="${i.id}" data-k="tipo">${opts(TIPOS,i.tipo)}</select><select data-id="${i.id}" data-k="color">${opts(nombres,i.color)}</select><select data-id="${i.id}" data-k="oc" aria-label="Ocasión">${opts(OC,i.oc)}</select><button data-lav="${i.id}">${i.lav?'En el lavado':'Disponible'}</button> <button data-del="${i.id}">Borrar</button><small> Usada ${(i.usos||[]).length} veces</small></div>`).join('')}</div>${items.length?'':'<p>Elige el tipo de prenda y sube tus fotos. Puedes subir varias del mismo tipo a la vez.</p>'}`;
+ }else if(view==='armar'){
+  const l=['abrigo','arriba','abajo','zapatos'].map(t=>items.find(i=>i.id===sel[t]&&i.tipo===t)).filter(Boolean);
+  h='<h1>Armar outfit</h1>'+(l.length?lookHTML(l)+'<div class="row"><button id="mio" class="p">Guardar outfit</button>${usoBtn(l)}</div>':'<p>Toca las prendas que te quieras poner. Toca otra vez para sacarlas.</p>')+`<p>${msg}</p>`+Object.entries(TIPOS).map(([k,v])=>`<h3>${v}</h3><div class="tres">${items.filter(i=>i.tipo===k).map(i=>`<button data-pick="${i.id}" class="${sel[k]===i.id?'on':''}" aria-pressed="${sel[k]===i.id}"><img src="${i.img}" alt="${i.color}"></button>`).join('')||'<p>Sin prendas</p>'}</div>`).join('');
  }else if(view==='looks'){
   const L=looks();
-  if(!L.length)h='<h1>Combinaciones</h1><p>Sube al menos una parte de arriba y un pantalón o short cuyos colores combinen.</p>';
-  else{n=(n+L.length)%L.length;h=`<h1>Combinaciones</h1><p>${n+1} de ${L.length}, las que mejor combinan primero</p>${lookHTML(L[n].l)}<div class="row"><button data-n="-1">Anterior</button><button data-n="1" class="p">Siguiente</button><button id="azar">Al azar</button><button id="fav">Guardar</button></div><p>${msg}</p>`}
+  if(!L.length)h=`<h1>Ideas</h1><select id="oc">${opts({todas:'Todas las ocasiones',...OC},oc)}</select><p>Sube al menos una parte de arriba y un pantalón o short disponibles cuyos colores combinen.</p>`;
+  else{n=(n+L.length)%L.length;h=`<h1>Ideas</h1><div class="row"><select id="oc">${opts({todas:'Todas las ocasiones',...OC},oc)}</select><button id="clima">${temp===null?'Usar clima de hoy':Math.round(temp)+'° ahora'}</button></div><p>${n+1} de ${L.length}, las que mejor combinan primero</p>${lookHTML(L[n].l)}<div class="row"><button data-n="-1">Anterior</button><button data-n="1" class="p">Siguiente</button><button id="azar">Al azar</button><button id="fav">Guardar</button>${usoBtn(L[n].l)}</div><p>${msg}</p>`}
  }else{
-  h='<h1>Guardadas</h1>'+(favs.map(f=>{const l=f.ids.map(id=>items.find(i=>i.id===id)).filter(Boolean);return lookHTML(l)+`<div class="row"><button data-quitar="${f.id}">Quitar</button></div>`}).join('')||'<p>Guarda una combinación y aparecerá aquí.</p>');
+  h='<h1>Guardadas</h1>'+(favs.map(f=>{const l=f.ids.map(id=>items.find(i=>i.id===id)).filter(Boolean);return lookHTML(l)+`<div class="row">${usoBtn(l)}<button data-quitar="${f.id}">Quitar</button></div>`}).join('')||'<p>Guarda una combinación y aparecerá aquí.</p>');
+ }
+ if(view==='yo'){
+  const u=i=>(i.usos||[]).length,fila=a=>`<div class="tres">${a.map(i=>`<div><img src="${i.img}" alt="${i.color}"><small>${u(i)} usos</small></div>`).join('')||'<p>Nada todavía</p>'}</div>`;
+  h=`<h1>Resumen</h1><p>Tienes ${items.length} prendas y has usado ${items.filter(u).length}.</p><h3>Las que más usas</h3>${fila(items.filter(u).sort((a,b)=>u(b)-u(a)).slice(0,3))}<h3>Sin estrenar en la app</h3>${fila(items.filter(i=>!u(i)))}<h3>Respaldo</h3><div class="row"><button id="exp" class="p">Guardar respaldo</button><label class="b">Restaurar<input id="imp" type="file" accept=".json" hidden></label></div><p>${msg}</p>`;
  }
  $('#app').innerHTML=h;
  document.querySelectorAll('nav button').forEach(b=>b.className=b.dataset.v===view?'p':'');
@@ -117,6 +128,16 @@ function draw(){
 document.addEventListener('change',async e=>{
  const t=e.target;
  if(t.id==='f')return subir([...t.files]);
+ if(t.id==='oc'){oc=t.value;n=0;return draw()}
+ if(t.id==='imp'){
+  try{const d=JSON.parse(await t.files[0].text());if(!Array.isArray(d.items)||!Array.isArray(d.favs))throw 0;
+   if(items.length&&!confirm('Esto reemplaza tu armario actual por el respaldo. ¿Seguir?'))return;
+   const tx=db.transaction(['ropa','favs'],'readwrite');
+   for(const [s,a] of [['ropa',d.items],['favs',d.favs]]){const o=tx.objectStore(s);o.clear();a.forEach(x=>o.put(x))}
+   await new Promise((ok,no)=>{tx.oncomplete=ok;tx.onabort=no});items=d.items;favs=d.favs;sel={};msg='Respaldo restaurado';
+  }catch(e){msg='Ese archivo no es un respaldo válido.'}
+  return draw();
+ }
  if(t.id==='nuevo'){nuevo=t.value;return}
  if(t.id==='orden')orden=t.value;
  if(t.dataset.k){const i=items.find(i=>i.id==t.dataset.id);i[t.dataset.k]=t.value;await req(st('ropa','readwrite').put(i))}
@@ -130,6 +151,13 @@ document.addEventListener('click',async e=>{
  else if(b.id==='fav'){const f={ids:looks()[n].l.map(i=>i.id)};if(!favs.some(x=>x.ids+''===f.ids+'')){f.id=await req(st('favs','readwrite').add(f));favs.push(f)}msg='Guardada'}
  else if(d.quitar){await req(st('favs','readwrite').delete(+d.quitar));favs=favs.filter(f=>f.id!=d.quitar)}
  else if(d.del){if(b.textContent==='Borrar'){b.textContent='Toca otra vez para borrar';return}await req(st('ropa','readwrite').delete(+d.del));items=items.filter(i=>i.id!=d.del)}
+ else if(d.pick){const i=items.find(i=>i.id==d.pick);sel[i.tipo]=sel[i.tipo]===i.id?null:i.id}
+ else if(b.id==='mio'){const f={ids:Object.values(sel).filter(id=>items.some(i=>i.id===id))};if(!favs.some(x=>[...x.ids].sort()+''===[...f.ids].sort()+'')){f.id=await req(st('favs','readwrite').add(f));favs.push(f)}msg='Outfit guardado'}
+ else if(d.lav){const i=items.find(i=>i.id==d.lav);i.lav=!i.lav;await req(st('ropa','readwrite').put(i))}
+ else if(d.uso){for(const i of items.filter(i=>d.uso.split(',').includes(''+i.id))){i.usos=[...new Set([...(i.usos||[]),hoy()])];await req(st('ropa','readwrite').put(i))}msg='Anotado para hoy'}
+ else if(b.id==='clima'){navigator.geolocation.getCurrentPosition(async p=>{try{const j=await(await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.coords.latitude.toFixed(2)}&longitude=${p.coords.longitude.toFixed(2)}&current=temperature_2m`)).json();temp=j.current.temperature_2m;n=0}catch(e){msg='No pude consultar el clima.'}draw()},()=>{msg='Permite la ubicación para usar el clima.';draw()});return}
+ else if(b.id==='exp'){const f=new File([JSON.stringify({items,favs})],`armario-${hoy()}.json`,{type:'application/json'});
+  if(navigator.canShare?.({files:[f]}))navigator.share({files:[f]}).catch(()=>{});else{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click()}return}
  else return;
  draw();
 });
