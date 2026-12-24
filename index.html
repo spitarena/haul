@@ -37,6 +37,9 @@ nav svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.8;st
 .num{background:var(--card);border-radius:12px;padding:10px;text-align:center;font-size:.75rem}.num b{display:block;font-size:1.8rem}
 .tres{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.tres button{padding:4px;border:3px solid transparent;background:#fff}.tres button.on{border-color:var(--acc)}.tres img{width:100%;aspect-ratio:1;object-fit:contain}
 dialog{width:92vw;max-width:520px;box-sizing:border-box;border:0;border-radius:16px;padding:12px;background:var(--card);color:var(--ink);text-align:center}dialog::backdrop{background:#000c}dialog img{width:100%;max-height:60vh;object-fit:contain;background:#fff;border-radius:8px}[data-ver]{cursor:pointer}
+.caras{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:8px}.caras figure{margin:0;flex:0 0 100%;scroll-snap-align:start}.caras figure:not(:only-child){flex-basis:88%}figcaption{font-size:.8rem;color:var(--mut);margin:4px 0 8px}
+#det label{background:var(--bg)}
+#det select{width:100%;min-width:0;background:var(--bg);padding:10px 4px}#det .caras img{height:45vh}.caras figure{min-width:0}
 p{color:var(--mut)}
 </style>
 </head>
@@ -84,15 +87,18 @@ function detectar(x,w,h){
  for(let i=0;i<w*h;i+=3){if(fondo[i]||p[i*4+3]<128)continue;const k=colorDe(p[i*4],p[i*4+1],p[i*4+2]);cuenta[k]=(cuenta[k]||0)+1}
  return Object.keys(cuenta).sort((a,b)=>cuenta[b]-cuenta[a])[0]||colorDe(...c);
 }
-async function subir(files){
- let fallos=0;
- for(const f of files){
-  try{
+async function procesar(f){
    const url=URL.createObjectURL(f),im=new Image();im.src=url;await im.decode();
    const lienzo=max=>{const k=Math.min(1,max/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=Math.round(im.width*k);cv.height=Math.round(im.height*k);const x=cv.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0,cv.width,cv.height);return[cv,x]};
    const[ch,xc]=lienzo(300),[cv]=lienzo(1600);URL.revokeObjectURL(url);
    const p=xc.getImageData(0,0,ch.width,ch.height).data;let alfa=false;for(let i=3;i<p.length;i+=4)if(p[i]<250){alfa=true;break}
-   const it={tipo:nuevo,color:detectar(xc,ch.width,ch.height),img:cv.toDataURL(alfa?'image/png':'image/jpeg',.92)};
+   return{color:detectar(xc,ch.width,ch.height),img:cv.toDataURL(alfa?'image/png':'image/jpeg',.92)};
+}
+async function subir(files){
+ let fallos=0;
+ for(const f of files){
+  try{
+   const it={tipo:nuevo,...await procesar(f)};
    it.id=await req(st('ropa','readwrite').add(it));items.push(it);
   }catch(e){fallos++}
  }
@@ -120,7 +126,7 @@ const cuantas=t=>items.filter(i=>i.tipo===t).length;
 function ficha(){
  const i=items.find(i=>i.id==ver),d=$('#det');if(!i){d.close();return}
  const u=i.usos||[],s=(k,o,v)=>`<select data-id="${i.id}" data-k="${k}" aria-label="${k}">${opts(o,v)}</select>`;
- d.innerHTML=`${foto(i)}<div class="tres">${s('tipo',TIPOS,i.tipo)}${s('color',nombres,i.color)}${s('oc',OC,i.oc)}</div><p>Usada ${u.length} veces${u.length?', la última el '+[...u].sort().pop().split('-').reverse().join('-'):''}</p><div class="row"><button data-lav="${i.id}">${i.lav?'En el lavado':'Disponible'}</button><button data-del="${i.id}">Borrar</button><button id="cerrar" class="p">Cerrar</button></div>`;
+ d.innerHTML=`<div class="caras"><figure>${foto(i)}<figcaption>Frente</figcaption></figure>${i.atras?`<figure><img src="${i.atras}" alt="Parte trasera"><figcaption>Atrás</figcaption></figure>`:''}</div><div class="row"><label class="b">${i.atras?'Cambiar':'Agregar'} foto trasera<input id="atras" type="file" accept="image/*" hidden></label>${i.atras?'<button id="sinatras">Quitar trasera</button>':''}</div><div class="tres">${s('tipo',TIPOS,i.tipo)}${s('color',nombres,i.color)}${s('oc',OC,i.oc)}</div><p>Usada ${u.length} veces${u.length?', la última el '+[...u].sort().pop().split('-').reverse().join('-'):''}</p><div class="row"><button data-lav="${i.id}">${i.lav?'En el lavado':'Disponible'}</button><button data-del="${i.id}">Borrar</button><button id="cerrar" class="p">Cerrar</button></div>`;
 }
 function draw(){
  let h='';
@@ -147,6 +153,11 @@ function draw(){
 }
 document.addEventListener('change',async e=>{
  const t=e.target;
+ if(t.id==='atras'){
+  const i=items.find(i=>i.id==ver);
+  try{const a=(await procesar(t.files[0])).img;await req(st('ropa','readwrite').put({...i,atras:a}));i.atras=a;ficha()}catch(e){alert('No se pudo guardar la foto. Prueba con otra o libera espacio.')}
+  return;
+ }
  if(t.dataset.t){nuevo=t.dataset.t;const f=[...t.files];t.value='';$('#add').close();view='closet';cat='todo';msg='Guardando fotos…';draw();return subir(f)}
  if(t.id==='oc'){oc=t.value;n=0;return draw()}
  if(t.id==='imp'){
@@ -167,6 +178,7 @@ document.addEventListener('click',async e=>{
  else if(d.cat)cat=d.cat;
  else if(b.id==='orden')orden=orden==='tipo'?'color':'tipo';
  else if(d.ver){ver=d.ver;ficha();$('#det').showModal();return}
+ else if(b.id==='sinatras'){const i=items.find(i=>i.id==ver);delete i.atras;await req(st('ropa','readwrite').put(i))}
  else if(b.id==='cerrar'){$('#det').close();return}
  else if(b.id==='mas'){$('#add').showModal();return}
  else if(b.id==='nada'){$('#add').close();return}
