@@ -43,12 +43,16 @@ dialog{width:92vw;max-width:520px;box-sizing:border-box;border:0;border-radius:1
 .yo{display:block;width:100%;max-height:70vh;object-fit:contain;border-radius:16px;margin-bottom:10px}
 #det h3{margin:0 0 8px;outline:none}#det .tres{grid-template-columns:1fr 1fr}
 .it em{position:absolute;left:8px;bottom:6px;font-style:normal;font-weight:800;color:#172033}.paso{justify-content:center}.paso span{flex:1;text-align:left}.paso b{min-width:2ch}.paso button{background:var(--bg);min-width:44px}
+#desc{width:100%;box-sizing:border-box;font:16px inherit;font-family:inherit;padding:10px;margin-bottom:8px;border:0;border-radius:8px;background:var(--bg);color:var(--ink)}
+.tres .mini{display:flex;flex-direction:column;align-items:center;aspect-ratio:2/3;min-width:0;overflow:hidden;padding:6px;border-radius:12px;position:relative}.tres .mini img{flex:1;min-height:0;aspect-ratio:auto}.mini span{position:absolute;left:0;right:0;bottom:0;background:#000a;color:#fff;font-size:.65rem}
+.it u{position:absolute;left:0;right:0;top:0;text-decoration:none;font-size:.65rem;background:#000a;color:#fff;border-radius:10px 10px 0 0;padding:2px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 p{color:var(--mut)}
 </style>
 </head>
 <body>
 <main id="app"></main>
 <dialog id="det"></dialog>
+<dialog id="out"></dialog>
 <dialog id="add"><h3>¿Qué vas a subir?</h3></dialog>
 <nav></nav>
 <script>
@@ -113,21 +117,29 @@ async function subir(files){
 const foto=i=>`<img src="${i.img}" alt="${TIPOS[i.tipo]} ${i.color}">`;
 const lookHTML=l=>`<div class="look">${l.filter(i=>i.tipo!=='acc').map(foto).join('')}<div class="accs">${l.filter(i=>i.tipo==='acc').map(foto).join('')}</div></div>`;
 const cuantas=t=>items.filter(i=>i.tipo===t).length;
+const prendas=f=>f.ids.map(id=>items.find(i=>i.id===id)).filter(Boolean);
+const limpio=t=>(t||'').replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+let abierto=null;
+function outfit(){
+ const f=favs.find(f=>f.id==abierto),d=$('#out');if(!f){d.close();return}
+ const l=prendas(f);
+ d.innerHTML=`<h3 tabindex="-1" autofocus>Outfit</h3>${lookHTML(l)}<p>${l.map(i=>limpio(i.desc)).filter(Boolean).join(', ')}</p>${f.foto?`<img class="yo" src="${f.foto}" alt="Mi foto con este outfit">`:''}<p>${msg}</p><div class="row"><label class="b">${f.foto?'Cambiar':'Agregar'} mi foto<input type="file" accept="image/*" hidden data-fid="${f.id}"></label>${f.foto?`<button data-sinfoto="${f.id}">Quitar foto</button>`:''}${usoBtn(l)}<button data-quitar="${f.id}">Borrar outfit</button><button id="cerrarout" class="p">Cerrar</button></div>`;
+}
 function ficha(){
  const i=items.find(i=>i.id==ver),d=$('#det');if(!i){d.close();return}
  const u=i.usos||[],s=(k,o,v)=>`<select data-id="${i.id}" data-k="${k}" aria-label="${k}">${opts(o,v)}</select>`;
- d.innerHTML=`<h3 tabindex="-1" autofocus>${TIPOS[i.tipo]}</h3><div class="caras"><figure>${foto(i)}<figcaption>Frente</figcaption></figure>${i.atras?`<figure><img src="${i.atras}" alt="Parte trasera"><figcaption>Atrás</figcaption></figure>`:''}</div><div class="row"><label class="b">${i.atras?'Cambiar':'Agregar'} foto trasera<input id="atras" type="file" accept="image/*" hidden></label>${i.atras?'<button id="sinatras">Quitar trasera</button>':''}</div><div class="tres">${s('color',nombres,i.color)}${s('oc',OC,i.oc)}</div>${i.tipo==='calc'?paso(i,'pares','Pares que tengo')+paso(i,'meta','Debería tener'):''}${['abajo','short'].includes(i.tipo)?`<div class="row"><button id="mover">Mover a ${i.tipo==='abajo'?'Shorts':'Pantalones'}</button></div>`:''}<p>Usada ${u.length} veces${u.length?', la última el '+[...u].sort().pop().split('-').reverse().join('-'):''}</p><div class="row"><button data-lav="${i.id}">${i.lav?'En el lavado':'Disponible'}</button><button data-del="${i.id}">Borrar</button><button id="cerrar" class="p">Cerrar</button></div>`;
+ d.innerHTML=`<h3 tabindex="-1" autofocus>${TIPOS[i.tipo]}</h3><input id="desc" maxlength="80" placeholder="Descripción (ej: polerón gris con cierre)" aria-label="Descripción" value="${limpio(i.desc)}"><div class="caras"><figure>${foto(i)}<figcaption>Frente</figcaption></figure>${i.atras?`<figure><img src="${i.atras}" alt="Parte trasera"><figcaption>Atrás</figcaption></figure>`:''}</div><div class="row"><label class="b">${i.atras?'Cambiar':'Agregar'} foto trasera<input id="atras" type="file" accept="image/*" hidden></label>${i.atras?'<button id="sinatras">Quitar trasera</button>':''}</div><div class="tres">${s('color',nombres,i.color)}${s('oc',OC,i.oc)}</div>${i.tipo==='calc'?paso(i,'pares','Pares que tengo')+paso(i,'meta','Debería tener'):''}${['abajo','short'].includes(i.tipo)?`<div class="row"><button id="mover">Mover a ${i.tipo==='abajo'?'Shorts':'Pantalones'}</button></div>`:''}<p>Usada ${u.length} veces${u.length?', la última el '+[...u].sort().pop().split('-').reverse().join('-'):''}</p><div class="row"><button data-lav="${i.id}">${i.lav?'En el lavado':'Disponible'}</button><button data-del="${i.id}">Borrar</button><button id="cerrar" class="p">Cerrar</button></div>`;
 }
 function draw(){
  let h='';
  if(view==='closet'){
   const sec=Object.keys(TIPOS).filter(t=>(cat==='todo'||cat===t)&&cuantas(t));
-  h=`<h1>Mi armario</h1><div class="chips">${[['todo','Todo'],...Object.entries(TIPOS)].map(([k,v])=>`<button data-cat="${k}" class="${cat===k?'p':''}">${v} ${k==='todo'?items.length:cuantas(k)}</button>`).join('')}</div><p>${msg}</p><button id="orden">Ordenado por ${orden}</button>${sec.map(t=>`<h3>${TIPOS[t]}${t==='calc'?`: ${pares('pares')} pares`:''}</h3><div class="tres">${items.filter(i=>i.tipo===t).sort((a,b)=>orden==='color'?Object.keys(COL).indexOf(a.color)-Object.keys(COL).indexOf(b.color):b.id-a.id).map(i=>`<button class="it${i.lav?' lav':''}" data-ver="${i.id}">${foto(i)}<i style="background:${COL[i.color]}"></i>${t==='calc'?`<em>×${i.pares??1}</em>`:''}</button>`).join('')}</div>`).join('')||'<p>Toca el botón + para subir tus primeras prendas.</p>'}<button id="mas" class="p" aria-label="Subir fotos">+</button>`;
+  h=`<h1>Mi armario</h1><div class="chips">${[['todo','Todo'],...Object.entries(TIPOS)].map(([k,v])=>`<button data-cat="${k}" class="${cat===k?'p':''}">${v} ${k==='todo'?items.length:cuantas(k)}</button>`).join('')}</div><p>${msg}</p><button id="orden">Ordenado por ${orden}</button>${sec.map(t=>`<h3>${TIPOS[t]}${t==='calc'?`: ${pares('pares')} pares`:''}</h3><div class="tres">${items.filter(i=>i.tipo===t).sort((a,b)=>orden==='color'?Object.keys(COL).indexOf(a.color)-Object.keys(COL).indexOf(b.color):b.id-a.id).map(i=>`<button class="it${i.lav?' lav':''}" data-ver="${i.id}">${foto(i)}<i style="background:${COL[i.color]}"></i>${i.desc?`<u>${limpio(i.desc)}</u>`:''}${t==='calc'?`<em>×${i.pares??1}</em>`:''}</button>`).join('')}</div>`).join('')||'<p>Toca el botón + para subir tus primeras prendas.</p>'}<button id="mas" class="p" aria-label="Subir fotos">+</button>`;
  }else if(view==='armar'){
   const l=[...['abrigo','arriba','abajo','short','zapatos'].map(t=>items.find(i=>i.id===sel[t]&&i.tipo===t)).filter(Boolean),...items.filter(i=>i.tipo==='acc'&&(sel.acc||[]).includes(i.id))];
   h='<h1>Armar outfit</h1>'+(l.length?lookHTML(l)+`<div class="row"><button id="mio" class="p">Guardar outfit</button>${usoBtn(l)}</div>`:'<p>Toca las prendas que te quieras poner. Toca otra vez para sacarlas.</p>')+`<p>${msg}</p>`+Object.entries(TIPOS).filter(([k])=>!INTIMA.includes(k)).map(([k,v])=>`<h3>${v}</h3><div class="tres">${items.filter(i=>i.tipo===k).map(i=>`<button data-pick="${i.id}" class="${[sel[k]].flat().includes(i.id)?'on':''}" aria-pressed="${[sel[k]].flat().includes(i.id)}"><img src="${i.img}" alt="${i.color}"></button>`).join('')||'<p>Sin prendas</p>'}</div>`).join('');
  }else{
-  h='<h1>Guardadas</h1>'+(favs.map(f=>{const l=f.ids.map(id=>items.find(i=>i.id===id)).filter(Boolean);return lookHTML(l)+(f.foto?`<img class="yo" src="${f.foto}" alt="Mi foto con este outfit">`:'')+`<div class="row"><label class="b">${f.foto?'Cambiar':'Agregar'} mi foto<input type="file" accept="image/*" hidden data-fid="${f.id}"></label>${f.foto?`<button data-sinfoto="${f.id}">Quitar foto</button>`:''}${usoBtn(l)}<button data-quitar="${f.id}">Quitar</button></div>`}).join('')||'<p>Guarda una combinación y aparecerá aquí.</p>');
+  h='<h1>Guardadas</h1>'+(favs.length?`<div class="tres">${[...favs].reverse().map(f=>`<button class="mini" data-out="${f.id}" aria-label="Abrir outfit">${prendas(f).filter(x=>x.tipo!=='acc').map(foto).join('')}${f.foto?'<span>Con mi foto</span>':''}</button>`).join('')}</div>`:'<p>Guarda un outfit en Armar y aparecerá aquí.</p>');
  }
  if(view==='yo'){
   const u=i=>(i.usos||[]).length,fila=a=>`<div class="tres">${a.map(i=>`<div><img src="${i.img}" alt="${i.color}"><small>${u(i)} usos</small></div>`).join('')||'<p>Nada todavía</p>'}</div>`;
@@ -135,8 +147,10 @@ function draw(){
  }
  $('#app').innerHTML=h;
  if($('#det').open)ficha();
+ if($('#out').open)outfit();
  document.querySelectorAll('nav button').forEach(b=>b.className=b.dataset.v===view?'p':'');
 }
+$('#det').addEventListener('close',()=>draw());
 document.addEventListener('change',async e=>{
  const t=e.target;
  if(t.dataset.fid){
@@ -144,6 +158,7 @@ document.addEventListener('change',async e=>{
   try{const foto=(await procesar(t.files[0])).img;await req(st('favs','readwrite').put({...f,foto}));f.foto=foto;draw()}catch(e){alert('No se pudo guardar la foto. Prueba con otra o libera espacio.')}
   return;
  }
+ if(t.id==='desc'){const i=items.find(i=>i.id==ver);i.desc=t.value.trim();await req(st('ropa','readwrite').put(i));if(!$('#det').open)draw();return}
  if(t.id==='atras'){
   const i=items.find(i=>i.id==ver);
   try{const a=(await procesar(t.files[0])).img;await req(st('ropa','readwrite').put({...i,atras:a}));i.atras=a;ficha()}catch(e){alert('No se pudo guardar la foto. Prueba con otra o libera espacio.')}
@@ -172,8 +187,10 @@ document.addEventListener('click',async e=>{
  else if(b.id==='cerrar'){$('#det').close();return}
  else if(b.id==='mas'){$('#add').showModal();return}
  else if(b.id==='nada'){$('#add').close();return}
+ else if(d.out){abierto=d.out;outfit();$('#out').showModal();$('#out h3').focus();return}
+ else if(b.id==='cerrarout'){$('#out').close();return}
  else if(d.sinfoto){const f=favs.find(f=>f.id==d.sinfoto);delete f.foto;await req(st('favs','readwrite').put(f))}
- else if(d.quitar){if(b.textContent==='Quitar'){b.textContent='Toca otra vez para quitar';return}await req(st('favs','readwrite').delete(+d.quitar));favs=favs.filter(f=>f.id!=d.quitar)}
+ else if(d.quitar){if(b.textContent==='Borrar outfit'){b.textContent='Toca otra vez para quitar';return}await req(st('favs','readwrite').delete(+d.quitar));favs=favs.filter(f=>f.id!=d.quitar)}
  else if(d.del){if(b.textContent==='Borrar'){b.textContent='Toca otra vez para borrar';return}await req(st('ropa','readwrite').delete(+d.del));items=items.filter(i=>i.id!=d.del)}
  else if(d.pick){const i=items.find(i=>i.id==d.pick);const a=sel.acc||[];if(i.tipo==='acc')sel.acc=a.includes(i.id)?a.filter(x=>x!==i.id):[...a,i.id];else{sel[i.tipo]=sel[i.tipo]===i.id?null:i.id;if(i.tipo==='abajo')sel.short=null;if(i.tipo==='short')sel.abajo=null}}
  else if(b.id==='mio'){const f={ids:Object.values(sel).flat().filter(id=>items.some(i=>i.id===id))};if(!favs.some(x=>[...x.ids].sort()+''===[...f.ids].sort()+'')){f.id=await req(st('favs','readwrite').add(f));favs.push(f)}msg='Outfit guardado. En Guardadas puedes agregarle tu foto.'}
